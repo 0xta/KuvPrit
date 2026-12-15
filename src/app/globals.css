@@ -1,0 +1,260 @@
+@import "tailwindcss";
+
+:root {
+  --arcade-cream: #fef6e4;
+  --arcade-ink: #0f172a;
+  --arcade-yellow: #ffd166;
+  --arcade-pink: #ff6b9d;
+  --arcade-mint: #5ce1e6;
+  --arcade-purple: #8b5cf6;
+  --arcade-coral: #ff595e;
+}
+
+@theme inline {
+  --color-background: var(--arcade-cream);
+  --color-foreground: var(--arcade-ink);
+  --font-sans: "Kanit", system-ui, sans-serif;
+  --font-display: "Mali", "Kanit", cursive, sans-serif;
+}
+
+body {
+  background-color: var(--arcade-cream);
+  background-image: radial-gradient(#e2d4b7 1.25px, transparent 1.25px);
+  background-size: 20px 20px;
+  color: var(--arcade-ink);
+  font-family: "Kanit", system-ui, sans-serif;
+}
+
+.font-display {
+  font-family: "Mali", "Kanit", cursive, sans-serif;
+}
+
+/* Cute Pop Neo-Brutalism Utilities */
+.arcade-card {
+  border: 4px solid #0f172a;
+  border-radius: 1rem;
+  box-shadow: 4px 4px 0px #0f172a;
+}
+
+.arcade-card-lg {
+  border: 4px solid #0f172a;
+  border-radius: 1.25rem;
+  box-shadow: 6px 6px 0px #0f172a;
+}
+
+.arcade-btn {
+  border: 3px solid #0f172a;
+  border-radius: 0.9rem;
+  box-shadow: 4px 4px 0px #0f172a;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.15s ease;
+}
+
+.arcade-btn:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0px #0f172a;
+}
+
+.arcade-btn:active:not(:disabled) {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0px #0f172a;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* =====================================================================
+   12 DISTINCT CHARACTER ACTION KEYFRAMES + TALKING & UI ANIMATIONS
+   ===================================================================== */
+
+/* 1. SWEAT_WATERFALL: High-frequency nervous jitter + falling drops */
+@keyframes kub-jitter {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  20% { transform: translate(-2.5px, 1px) rotate(-1deg); }
+  40% { transform: translate(2.5px, -1px) rotate(1deg); }
+  60% { transform: translate(-2px, -0.5px) rotate(-0.8deg); }
+  80% { transform: translate(2px, 1px) rotate(0.8deg); }
+}
+
+@keyframes kub-sweat-fall {
+  0% { transform: translateY(-6px) scale(0.75); opacity: 0; }
+  20% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translateY(38px) scale(1.05); opacity: 0; }
+}
+
+/* 2. SHIFTY_EYES: Pupils darting hard left <-> right every 0.4s */
+@keyframes kub-shifty-pupil {
+  0%, 15% { transform: translateX(-6px); }
+  45%, 65% { transform: translateX(6px); }
+  90%, 100% { transform: translateX(-6px); }
+}
+
+/* 3. FAKE_WHISTLE: Lean away + floating musical notes */
+@keyframes kub-whistle-sway {
+  0%, 100% { transform: rotate(-4deg) translateX(-3px); }
+  50% { transform: rotate(-8deg) translateX(-6px) translateY(-2px); }
+}
+
+@keyframes kub-note-float {
+  0% { transform: translate(0, 8px) scale(0.7) rotate(-12deg); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: translate(18px, -32px) scale(1.15) rotate(16deg); opacity: 0; }
+}
+
+/* 4. HIDE_BEHIND_BACK: Tense hunched shoulders + peeking mystery shadow */
+@keyframes kub-hide-tense {
+  0%, 100% { transform: translateY(0) scaleX(0.97); }
+  50% { transform: translateY(-3px) scaleX(0.94); }
+}
+
+@keyframes kub-mystery-peek {
+  0%, 100% { transform: translateX(0) rotate(-6deg); opacity: 0.7; }
+  50% { transform: translateX(7px) rotate(8deg); opacity: 1; }
+}
+
+/* 5. CHUG_DRINK_SHAKE: Rapid shaking while chugging drink */
+@keyframes kub-chug-shake {
+  0%, 100% { transform: translate(0, 0) rotate(-2deg); }
+  25% { transform: translate(-2px, -3px) rotate(2deg); }
+  50% { transform: translate(2px, -1px) rotate(-3deg); }
+  75% { transform: translate(-1.5px, -3.5px) rotate(3deg); }
+}
+
+/* 6. POINT_BLAME: Jabbing arm pointing outward + bouncing ! badge */
+@keyframes kub-point-jab {
+  0%, 100% { transform: translateX(0) rotate(0deg); }
+  40% { transform: translateX(10px) rotate(-4deg); }
+  70% { transform: translateX(4px) rotate(1deg); }
+}
+
+@keyframes kub-exclaim-pop {
+  0%, 100% { transform: scale(1) translateY(0); }
+  50% { transform: scale(1.25) translateY(-5px); }
+}
+
+/* 7. FAKE_SLEEP_PEEK: Slow snore bob + expanding sleep bubble + Zzz float */
+@keyframes kub-sleep-bob {
+  0%, 100% { transform: translateY(0) rotate(2deg); }
+  50% { transform: translateY(3px) rotate(4deg); }
+}
+
+@keyframes kub-snot-bubble {
+  0%, 100% { transform: scale(0.65); }
+  50% { transform: scale(1.3); }
+}
+
+@keyframes kub-zzz-float {
+  0% { transform: translate(0, 6px) scale(0.75); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: translate(16px, -30px) scale(1.15); opacity: 0; }
+}
+
+/* 8. OVERACT_SHOCK: Dramatic jump bounce + jaw tremble */
+@keyframes kub-shock-bounce {
+  0%, 100% { transform: translateY(0) scale(1); }
+  25% { transform: translateY(-13px) scale(1.04, 0.96); }
+  50% { transform: translateY(-4px) scale(0.98, 1.03); }
+  75% { transform: translateY(-9px) scale(1.02, 0.99); }
+}
+
+/* 9. SMUG_TEASE: Cocky tilt + twinkling sparkles */
+@keyframes kub-smug-tilt {
+  0%, 100% { transform: rotate(3deg) translateY(0); }
+  50% { transform: rotate(-2deg) translateY(-3px); }
+}
+
+@keyframes kub-sparkle-twinkle {
+  0%, 100% { transform: scale(0.5) rotate(0deg); opacity: 0.4; }
+  50% { transform: scale(1.25) rotate(45deg); opacity: 1; }
+}
+
+/* 10. SYSTEM_GLITCH: RGB split stutter + spinning spiral eyes + smoke puffs */
+@keyframes kub-glitch-body {
+  0%, 100% { transform: translate(0, 0); filter: drop-shadow(0 0 0 transparent); }
+  20% { transform: translate(-4px, 1px) skewX(4deg); filter: drop-shadow(-4px 0 0 rgba(56, 189, 248, 0.85)) drop-shadow(4px 0 0 rgba(244, 114, 182, 0.85)); }
+  40% { transform: translate(4px, -2px) skewX(-5deg); filter: drop-shadow(4px 0 0 rgba(56, 189, 248, 0.85)) drop-shadow(-4px 0 0 rgba(244, 114, 182, 0.85)); }
+  60% { transform: translate(-2px, 2px); filter: drop-shadow(-3px 0 0 rgba(56, 189, 248, 0.6)) drop-shadow(3px 0 0 rgba(244, 114, 182, 0.6)); }
+  80% { transform: translate(3px, 0) skewX(2deg); filter: drop-shadow(3px 0 0 rgba(244, 114, 182, 0.8)); }
+}
+
+@keyframes kub-spiral-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes kub-smoke-rise {
+  0% { transform: translateY(4px) scale(0.6); opacity: 0; }
+  30% { opacity: 0.9; }
+  100% { transform: translateY(-28px) scale(1.35); opacity: 0; }
+}
+
+/* 11. PUPPY_PLEAD: Shrink & trembling puppy eyes shimmer */
+@keyframes kub-puppy-shrink {
+  0%, 100% { transform: scale(0.92) translateY(6px); }
+  50% { transform: scale(0.94) translateY(4px); }
+}
+
+@keyframes kub-tear-shimmer {
+  0%, 100% { transform: scale(0.9); opacity: 0.85; }
+  50% { transform: scale(1.18); opacity: 1; }
+}
+
+/* 12. PANIC_TABLE_SLAM: Lunge forward scale-105 + impact slam */
+@keyframes kub-table-slam {
+  0% { transform: translateY(-6px) scale(1.02); }
+  30% { transform: translateY(5px) scale(1.08); }
+  45% { transform: translateY(2px) scale(1.06); }
+  60% { transform: translateY(5px) scale(1.07); }
+  100% { transform: translateY(2px) scale(1.05); }
+}
+
+/* Talking Lip-Sync Overlay */
+@keyframes kub-talk-mouth {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1.2); }
+}
+
+/* Gentle Idle Breathing */
+@keyframes kub-idle-breathe {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2.5px); }
+}
+
+/* Manga Pop-In for speech bubbles and GOTCHA stamp */
+@keyframes kub-pop-in {
+  0% { transform: scale(0.5) rotate(-6deg); opacity: 0; }
+  70% { transform: scale(1.08) rotate(2deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
+.anim-kub-idle { animation: kub-idle-breathe 2.6s ease-in-out infinite; }
+.anim-kub-jitter { animation: kub-jitter 0.22s linear infinite; }
+.anim-kub-sweat { animation: kub-sweat-fall 1.1s linear infinite; }
+.anim-kub-shifty { animation: kub-shifty-pupil 0.8s ease-in-out infinite; }
+.anim-kub-whistle { animation: kub-whistle-sway 1.4s ease-in-out infinite; }
+.anim-kub-note { animation: kub-note-float 1.5s ease-out infinite; }
+.anim-kub-hide { animation: kub-hide-tense 0.9s ease-in-out infinite; }
+.anim-kub-peek { animation: kub-mystery-peek 1.1s ease-in-out infinite; }
+.anim-kub-chug { animation: kub-chug-shake 0.25s linear infinite; }
+.anim-kub-point { animation: kub-point-jab 0.55s ease-in-out infinite; }
+.anim-kub-exclaim { animation: kub-exclaim-pop 0.55s ease-in-out infinite; }
+.anim-kub-sleep { animation: kub-sleep-bob 2s ease-in-out infinite; }
+.anim-kub-bubble { animation: kub-snot-bubble 1.8s ease-in-out infinite; }
+.anim-kub-zzz { animation: kub-zzz-float 2s ease-out infinite; }
+.anim-kub-shock { animation: kub-shock-bounce 0.55s ease-in-out infinite; }
+.anim-kub-smug { animation: kub-smug-tilt 1.8s ease-in-out infinite; }
+.anim-kub-sparkle { animation: kub-sparkle-twinkle 1s ease-in-out infinite; }
+.anim-kub-glitch { animation: kub-glitch-body 0.35s steps(2, end) infinite; }
+.anim-kub-spiral { animation: kub-spiral-spin 0.9s linear infinite; }
+.anim-kub-smoke { animation: kub-smoke-rise 1.4s ease-out infinite; }
+.anim-kub-puppy { animation: kub-puppy-shrink 1.2s ease-in-out infinite; }
+.anim-kub-tear { animation: kub-tear-shimmer 0.8s ease-in-out infinite; }
+.anim-kub-slam { animation: kub-table-slam 0.45s ease-out infinite; }
+.anim-kub-talk { animation: kub-talk-mouth 0.18s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.anim-kub-pop { animation: kub-pop-in 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
