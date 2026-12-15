@@ -23,6 +23,7 @@ import {
   Clock,
   Trophy,
   AlertTriangle,
+  Presentation,
 } from "lucide-react";
 import {
   ALL_SUSPECT_IDS,
@@ -189,14 +190,25 @@ export default function KubpritHomepage() {
             </a>
           </nav>
 
-          <Link
-            href="/play"
-            onClick={() => playClickPop()}
-            className="arcade-btn bg-[#FF595E] hover:bg-rose-500 text-white px-4 py-1.5 font-display font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5"
-          >
-            <Play className="w-4 h-4 fill-current" />
-            <span>เข้าสู่ตู้เกม</span>
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/slides"
+              onClick={() => playClickPop()}
+              className="arcade-btn bg-white hover:bg-amber-100 text-slate-900 px-3 py-1.5 font-display font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5"
+            >
+              <Presentation className="w-4 h-4 text-violet-600" />
+              <span className="hidden sm:inline">Pitch Slides</span>
+              <span className="sm:hidden">Slides</span>
+            </Link>
+            <Link
+              href="/play"
+              onClick={() => playClickPop()}
+              className="arcade-btn bg-[#FF595E] hover:bg-rose-500 text-white px-4 py-1.5 font-display font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5"
+            >
+              <Play className="w-4 h-4 fill-current" />
+              <span>เข้าสู่ตู้เกม</span>
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -230,14 +242,14 @@ export default function KubpritHomepage() {
                 <strong className="text-emerald-700">3 เท่า (0.30)</strong>!
               </p>
 
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-3 pt-1">
+              <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center lg:justify-start gap-2.5 pt-1">
                 <Link
                   href="/play"
                   onClick={() => playClickPop()}
-                  className="arcade-btn bg-[#FF595E] hover:bg-rose-500 text-white px-6 py-3.5 font-display font-extrabold text-base sm:text-lg inline-flex items-center justify-center gap-2"
+                  className="arcade-btn bg-[#FF595E] hover:bg-rose-500 text-white px-5 py-3 font-display font-extrabold text-base inline-flex items-center justify-center gap-2"
                 >
                   <Play className="w-5 h-5 fill-current" />
-                  <span>เริ่มเล่นเลย! (ฟรี / On-Chain)</span>
+                  <span>เริ่มเล่นเลย!</span>
                 </Link>
 
                 <button
@@ -246,11 +258,20 @@ export default function KubpritHomepage() {
                     playClickPop();
                     setShowcaseOpen(true);
                   }}
-                  className="arcade-btn bg-[#FFD166] hover:bg-amber-300 text-slate-900 px-5 py-3.5 font-display font-bold text-sm sm:text-base inline-flex items-center justify-center gap-2 cursor-pointer"
+                  className="arcade-btn bg-[#FFD166] hover:bg-amber-300 text-slate-900 px-4 py-3 font-display font-bold text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
                 >
-                  <Sparkles className="w-5 h-5" />
-                  <span>ดู 12 ท่าทางสับขาหลอก</span>
+                  <Sparkles className="w-4 h-4" />
+                  <span>ดู 12 ท่าทาง</span>
                 </button>
+
+                <Link
+                  href="/slides"
+                  onClick={() => playClickPop()}
+                  className="arcade-btn bg-violet-200 hover:bg-violet-300 text-slate-900 px-4 py-3 font-display font-bold text-sm inline-flex items-center justify-center gap-1.5"
+                >
+                  <Presentation className="w-4 h-4" />
+                  <span>ดู Pitch Slides (9 สไลด์)</span>
+                </Link>
               </div>
             </div>
 

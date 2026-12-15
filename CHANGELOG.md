@@ -4,6 +4,13 @@ All notable changes to **KUBprit!** are documented in this file.
 
 ---
 
+## [1.7.0] - 2026-12-15 — Interactive HTML Pitch Deck (`/slides`)
+### Added
+- **Interactive 9-Slide HTML Pitch Deck (`/slides`)** (`src/app/slides/page.tsx`) tailored for *AI ARCADE ON KUB CHAIN POWERED BY TENCENT CLOUD (15 Dec 2026)* with keyboard navigation (`←`/`→`/`Space`/`1-9`), Fullscreen (`F`), Speaker Notes (`N`), Slide Overview Grid (`G`), live 12-action SVG sandbox on Slide 4, and live KUB Mainnet/Testnet pool stats on Slide 6 & 7.
+- Added **`Pitch Slides`** navigation buttons in the Homepage (`/`) Navbar and Hero section (`src/app/page.tsx`).
+
+---
+
 ## [1.6.0] - 2026-12-15 — Vercel Serverless Readiness
 ### Added
 - **Upstash Redis / Vercel KV REST Adapter** (`src/lib/redis.ts`): zero-dependency REST persistence supporting both `UPSTASH_REDIS_REST_*` and `KV_REST_API_*` environment variables for global session state, anti-replay `usedTxHashes`, and persistent Homepage telemetry across Vercel Serverless instances.
