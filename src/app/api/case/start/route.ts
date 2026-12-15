@@ -41,9 +41,29 @@ interface StartCaseRequest {
   playerAddress?: string;
   entryTxHash?: string;
   isPracticeMode?: boolean;
+  avoidTitles?: string[];
 }
 
-const AI_START_TIMEOUT_MS = 4500;
+const AI_START_TIMEOUT_MS = 18_000;
+
+const OFFICE_CASE_THEMES = [
+  "ของกินหายลึกลับในตู้เย็นหรือไมโครเวฟห้องแพนทรี",
+  "อุบัติเหตุตลกๆ กับเครื่องชงกาแฟสเปเชียลตี้หรือเครื่องกดน้ำออฟฟิศ",
+  "ของสะสมเสริมดวง ตุ๊กตาอาร์ตทอย หรือต้นไม้มงคลบนโต๊ะบอสพัง/หาย",
+  "มีคนแอบเปลี่ยนภาพพื้นหลังจอโปรเจกเตอร์หรือสไลด์ Pitch ก่อนพรีเซนต์ 10 นาที",
+  "คีย์บอร์ดคัสตอม เมาส์ หรือเก้าอี้ Ergonomic ตัวท็อปของบอสถูกสลับหรือพัง",
+  "มีคนแอบกดสั่งชานมไข่มุก/หมูกระทะผ่านบัญชีเดลิเวอรีส่วนกลางของออฟฟิศ",
+  "ห้องเซิร์ฟเวอร์หรือแอร์ฝั่ง Dev ถูกปรับอุณหภูมิจนหนาวเป็นขั้วโลกหรือร้อนเป็นซาวน่า",
+  "บอร์ด Kanban / กระดานไวท์บอร์ดแผนลับโปรเจกต์ถูกแอบวาดรูปตลกทับ",
+  "ขนมของฝากจากญี่ปุ่นของฝ่าย HR หายเกลี้ยงกล่องก่อนประชุมเช้า",
+  "มีคนส่งสติ๊กเกอร์หรือข้อความหลุดสุดฮาเข้าไปในกรุ๊ปแชทบริษัทจากเครื่องส่วนกลาง",
+  "ลำโพงบลูทูธออฟฟิศอยู่ดีๆ เปิดเพลงหมอลำ/เพลงอนิเมะดังลั่นกลางห้องประชุมลูกค้า",
+  "เครื่องปริ้นเตอร์สีพิมพ์มีมตลกออกมา 200 แผ่นเต็มถาดจนหมึกหมด",
+  "รหัส Wi-Fi ออฟฟิศถูกแอบเปลี่ยนชื่อเป็นชื่อกวนประสาทตอนเช้า",
+  "ปลั๊กพ่วงโต๊ะกลางถูกดึงออกจนตู้ปลาหรือหม้อต้มมาม่าดับกลางคัน",
+  "หุ่นยนต์ดูดฝุ่นออฟฟิศถูกติดสติ๊กเกอร์แปลกๆ แล้ววิ่งชนกองเอกสารกระจาย",
+  "ป้ายชื่อหน้าห้องประชุมหรือป้ายพนักงานดีเด่นประจำเดือนถูกสลับแบบสุดฮา",
+];
 
 function sanitizeAction(
   val: unknown,
@@ -52,7 +72,10 @@ function sanitizeAction(
   return isValidCharacterAction(val) ? val : fallback;
 }
 
-async function generateCaseWithOpenAI(culpritId: SuspectId): Promise<{
+async function generateCaseWithOpenAI(
+  culpritId: SuspectId,
+  avoidTitles: string[]
+): Promise<{
   publicData: CasePublicData;
   secretTruth: string;
   suspectSecrets: Record<SuspectId, string>;
@@ -63,17 +86,28 @@ async function generateCaseWithOpenAI(culpritId: SuspectId): Promise<{
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), AI_START_TIMEOUT_MS);
 
+  const randomTheme =
+    OFFICE_CASE_THEMES[Math.floor(Math.random() * OFFICE_CASE_THEMES.length)];
+  const randomNonce = crypto.randomBytes(4).toString("hex");
+  const avoidClause =
+    avoidTitles.length > 0
+      ? `\n- ห้ามสร้างคดีที่ซ้ำหรือคล้ายกับคดีเหล่านี้เด็ดขาด: ${avoidTitles
+          .slice(0, 12)
+          .map((t) => `"${t}"`)
+          .join(", ")}`
+      : "";
+
   try {
+    // Note: gpt-6-luna supports only the default temperature (1); do not pass custom temperature.
     const completion = await client.chat.completions.create(
       {
         model: OPENAI_MODEL,
         response_format: { type: "json_object" },
-        temperature: 0.9,
         messages: [
           {
             role: "system",
             content: `คุณคือ AI Game Master ของเกมตลกสืบสวนคดีป่วนออฟฟิศ "KUBprit!"
-จงสร้างคดีป่วนออฟฟิศสุดฮาแบบไทยๆ 1 คดี โดยกำหนดให้ผู้ร้ายคือ "${culpritId}" จากตัวละคร 3 ตัว:
+จงสร้างคดีป่วนออฟฟิศสุดฮาแบบไทยๆ 1 คดีใหม่สดๆ โดยกำหนดให้ผู้ร้ายคือ "${culpritId}" จากตัวละคร 3 ตัว:
 - "pete" (น้องพีท อินเทิร์นขี้ลน ชอบถือแก้วกาแฟเย็น ห้อยป้ายชื่อเอียงๆ พูดครับพี่)
 - "jate" (พี่เจต ซีเนียร์ขอบตาดำ ใส่เสื้อฮู้ด สวมเฮดโฟน ง่วงนอน หน้าตาย)
 - "bot" (ป้าบอท V.2 หุ่นยนต์แม่บ้านสีชมพู-ฟ้า ปากร้าย มีล้อ ชอบสแกนและโบ้ยคนอื่น)
@@ -81,6 +115,7 @@ async function generateCaseWithOpenAI(culpritId: SuspectId): Promise<{
 กติกา:
 - เบาะแส 2 ชิ้น (clues) ต้องชี้เบาะแสอ้อมๆ ไปหา "${culpritId}" ได้เมื่อซักถาม แต่ต้องมีรายละเอียดที่ทำให้ผู้บริสุทธิ์อีก 2 คนมีเหตุผลทำตัวมีพิรุธสับขาหลอกผู้เล่นได้ด้วย!
 - initialActions เลือกจาก 12 ท่านี้เท่านั้น: ${ALL_CHARACTER_ACTIONS.join(", ")}
+- ห้ามใช้พล็อตพุดดิ้งคาราเมลซ้ำซาก จงคิดไอเดียสดใหม่สุดฮาไม่ซ้ำใคร${avoidClause}
 - ตอบเป็น JSON เท่านั้นตามสคีมานี้:
 {
   "caseTitle": "ชื่อคดีสุดฮาภาษาไทย",
@@ -98,7 +133,7 @@ async function generateCaseWithOpenAI(culpritId: SuspectId): Promise<{
           },
           {
             role: "user",
-            content: `สุ่มสร้างคดีใหม่ที่มีคนร้ายคือ "${culpritId}" ขอเรื่องสดใหม่ ฮาๆ เกี่ยวกับชีวิตออฟฟิศสาย Tech`,
+            content: `[Seed:${randomNonce}] สุ่มสร้างคดีใหม่เอี่ยมที่มีคนร้ายคือ "${culpritId}" ภายใต้ธีมไอเดีย: "${randomTheme}" ขอเรื่องสดใหม่ ฮาๆ เกี่ยวกับชีวิตออฟฟิศสาย Tech ไทย`,
           },
         ],
       },
@@ -296,9 +331,17 @@ export async function POST(req: Request) {
     const culpritId =
       ALL_SUSPECT_IDS[Math.floor(Math.random() * ALL_SUSPECT_IDS.length)];
 
-    const aiCase = await generateCaseWithOpenAI(culpritId);
-    const fallbackCase = aiCase ? null : pickFallbackCase(culpritId);
+    const avoidTitles = Array.isArray(body.avoidTitles)
+      ? body.avoidTitles
+          .filter((t): t is string => typeof t === "string" && t.trim().length > 0)
+          .map((t) => t.trim().slice(0, 120))
+          .slice(0, 12)
+      : [];
 
+    const aiCase = await generateCaseWithOpenAI(culpritId, avoidTitles);
+    const fallbackCase = aiCase ? null : pickFallbackCase(culpritId, avoidTitles);
+
+    const effectiveCulpritId = aiCase ? culpritId : fallbackCase!.culpritId;
     const publicData = aiCase ? aiCase.publicData : fallbackCase!.publicData;
     const secretTruth = aiCase ? aiCase.secretTruth : fallbackCase!.secretTruth;
     const suspectSecrets = aiCase
@@ -315,7 +358,7 @@ export async function POST(req: Request) {
       playerAddress,
       entryTxHash,
       isPracticeMode,
-      culpritId,
+      culpritId: effectiveCulpritId,
       caseData: publicData,
       secretTruth,
       suspectSecrets,

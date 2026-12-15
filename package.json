@@ -13,6 +13,7 @@
     "@fontsource/mali": "^5.3.1",
     "@solana/spl-token": "^0.4.15",
     "@solana/web3.js": "^1.99.0",
+    "@vercel/blob": "^2.9.0",
     "lucide-react": "^1.92.0",
     "next": "16.5.1",
     "openai": "^7.74.1",

@@ -6,6 +6,7 @@ import {
 } from "@/lib/chains";
 import { isEvmContractConfigured } from "@/lib/kubchain";
 import { hasOpenAIKey, OPENAI_MODEL, OPENAI_TTS_MODEL } from "@/lib/openai";
+import { isBlobConfigured } from "@/lib/blobStore";
 import { isRedisConfigured } from "@/lib/redis";
 import { isSolanaConfigured } from "@/lib/solana";
 
@@ -25,8 +26,13 @@ export async function GET() {
       note: "Skipped for text-first testing phase",
     },
     storage: {
-      mode: isRedisConfigured() ? "upstash-redis" : "memory+stateless-fallback",
+      mode: isRedisConfigured()
+        ? "upstash-redis"
+        : isBlobConfigured()
+          ? "vercel-blob"
+          : "memory+stateless-fallback",
       redisConfigured: isRedisConfigured(),
+      blobConfigured: isBlobConfigured(),
     },
     kubChain: {
       chainId: CHAIN_CONFIGS["kub-testnet"].chainId,

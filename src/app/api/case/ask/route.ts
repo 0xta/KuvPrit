@@ -25,7 +25,7 @@ interface AskCaseRequest {
 }
 
 const MAX_QUESTIONS = 4;
-const AI_ASK_TIMEOUT_MS = 12_000;
+const AI_ASK_TIMEOUT_MS = 18_000;
 
 const BLUFFING_SYSTEM_PROMPT = `คุณคือ AI Game Master ของเกมตลกสืบสวนออฟฟิศ "KUBprit!"
 หน้าที่ของคุณคือสวมบทบาทผู้ต้องสงสัยที่เก็บทรงไม่อยู่ ขี้ลน ชอบปั่นหัวหลอกล่อผู้เล่น และตอบกลับเป็น JSON เท่านั้น
@@ -132,11 +132,11 @@ export async function POST(req: Request) {
           )
           .join("\n");
 
+        // Note: gpt-6-luna supports only the default temperature (1); do not pass custom temperature.
         const completion = await client.chat.completions.create(
           {
             model: OPENAI_MODEL,
             response_format: { type: "json_object" },
-            temperature: 0.85,
             messages: [
               { role: "system", content: BLUFFING_SYSTEM_PROMPT },
               {

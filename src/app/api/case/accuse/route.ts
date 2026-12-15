@@ -34,7 +34,7 @@ interface AccuseRequest {
   isTimeout?: boolean;
 }
 
-const AI_FINAL_TIMEOUT_MS = 6000;
+const AI_FINAL_TIMEOUT_MS = 12_000;
 
 async function generateFinalLineWithOpenAI(params: {
   caseTitle: string;
@@ -51,11 +51,11 @@ async function generateFinalLineWithOpenAI(params: {
 
   try {
     const culpritName = SUSPECT_PROFILES[params.culpritId].thaiName;
+    // Note: gpt-6-luna supports only the default temperature (1); do not pass custom temperature.
     const completion = await client.chat.completions.create(
       {
         model: OPENAI_MODEL,
         response_format: { type: "json_object" },
-        temperature: 0.9,
         messages: [
           {
             role: "system",

@@ -826,10 +826,24 @@ export const FALLBACK_CASES: FallbackCaseDefinition[] = [
   },
 ];
 
-export function pickFallbackCase(preferredCulprit?: SuspectId): FallbackCaseDefinition {
+export function pickFallbackCase(
+  preferredCulprit?: SuspectId,
+  avoidTitles: string[] = []
+): FallbackCaseDefinition {
+  const avoidSet = new Set(avoidTitles.map((t) => t.trim()));
   const pool = preferredCulprit
     ? FALLBACK_CASES.filter((c) => c.culpritId === preferredCulprit)
     : FALLBACK_CASES;
+  const freshInPool = pool.filter((c) => !avoidSet.has(c.publicData.caseTitle));
+  if (freshInPool.length > 0) {
+    return freshInPool[Math.floor(Math.random() * freshInPool.length)];
+  }
+  const freshAny = FALLBACK_CASES.filter(
+    (c) => !avoidSet.has(c.publicData.caseTitle)
+  );
+  if (freshAny.length > 0) {
+    return freshAny[Math.floor(Math.random() * freshAny.length)];
+  }
   const candidates = pool.length > 0 ? pool : FALLBACK_CASES;
   return candidates[Math.floor(Math.random() * candidates.length)];
 }

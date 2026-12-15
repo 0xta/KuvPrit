@@ -733,6 +733,19 @@ export default function KubpritGamePage() {
     }
 
     try {
+      let recentTitles: string[] = [];
+      try {
+        const stored = window.sessionStorage.getItem("kubprit_recent_cases");
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed)) {
+            recentTitles = parsed.filter((t): t is string => typeof t === "string");
+          }
+        }
+      } catch {
+        // Ignore sessionStorage errors
+      }
+
       const res = await fetch("/api/case/start", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -742,11 +755,27 @@ export default function KubpritGamePage() {
           isPracticeMode,
           playerAddress: playerAddress ?? undefined,
           entryTxHash,
+          avoidTitles: recentTitles,
         }),
       });
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data.error || "ไม่สามารถสร้างคดีใหม่ได้");
+      }
+
+      if (typeof data.caseTitle === "string" && data.caseTitle.trim()) {
+        try {
+          const nextRecent = [
+            data.caseTitle.trim(),
+            ...recentTitles.filter((t) => t !== data.caseTitle.trim()),
+          ].slice(0, 12);
+          window.sessionStorage.setItem(
+            "kubprit_recent_cases",
+            JSON.stringify(nextRecent)
+          );
+        } catch {
+          // Ignore sessionStorage errors
+        }
       }
 
       setActiveCase({

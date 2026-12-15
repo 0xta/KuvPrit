@@ -4,6 +4,16 @@ All notable changes to **KUBprit!** are documented in this file.
 
 ---
 
+## [1.8.0] - 2026-12-15 — Live `gpt-6-luna` Compatibility Fix & Vercel Blob Persistence
+### Fixed
+- **OpenAI `gpt-6-luna` API Compatibility** (`src/app/api/case/start/route.ts`, `src/app/api/case/ask/route.ts`, `src/app/api/case/accuse/route.ts`): removed unsupported custom `temperature` values (`gpt-6-luna` requires default temperature `1`) which previously caused HTTP 400 fallback to static cases; increased API timeouts to `18s` (start/ask) and `12s` (accuse).
+- **Endless Unique AI Cases**: added 16 randomized Thai Tech Office case themes, cryptographic nonce seeds, and browser `sessionStorage` `avoidTitles` tracking in `/play` + `pickFallbackCase` so consecutive rounds never repeat.
+
+### Added
+- **Vercel Blob Private Store Persistence** (`src/lib/blobStore.ts`, `src/lib/sessionStore.ts`, `src/app/api/health/route.ts`): added `@vercel/blob` private JSON storage (`kubprit/v1/stats.json` & `kubprit/v1/used-tx.json` with `useCache: false`) as a zero-config persistent backend on Vercel Serverless (`sin1`) so Homepage telemetry, play counts, currency ledgers, and recent settled cases persist across all serverless instances and regions.
+
+---
+
 ## [1.7.0] - 2026-12-15 — Interactive HTML Pitch Deck (`/slides`)
 ### Added
 - **Interactive 9-Slide HTML Pitch Deck (`/slides`)** (`src/app/slides/page.tsx`) tailored for *AI ARCADE ON KUB CHAIN POWERED BY TENCENT CLOUD (15 Dec 2026)* with keyboard navigation (`←`/`→`/`Space`/`1-9`), Fullscreen (`F`), Speaker Notes (`N`), Slide Overview Grid (`G`), live 12-action SVG sandbox on Slide 4, and live KUB Mainnet/Testnet pool stats on Slide 6 & 7.

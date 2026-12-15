@@ -9,6 +9,11 @@ import {
   type PaymentToken,
 } from "./chains";
 import {
+  blobGetJson,
+  blobSetJson,
+  isBlobConfigured,
+} from "./blobStore";
+import {
   isRedisConfigured,
   redisGetJson,
   redisSAdd,
@@ -145,6 +150,9 @@ const REDIS_SESSION_PREFIX = "kubprit:v1:session:";
 const REDIS_USED_TX_SET = "kubprit:v1:used_tx";
 const REDIS_STATS_KEY = "kubprit:v1:stats";
 
+const BLOB_STATS_PATH = "kubprit/v1/stats.json";
+const BLOB_USED_TX_PATH = "kubprit/v1/used-tx.json";
+
 function createEmptyLedger(): CurrencyLedger {
   return { games: 0, entryReceived: 0, rewardsPaid: 0, netReserveDelta: 0 };
 }
@@ -262,6 +270,12 @@ async function loadStats(): Promise<InternalStats> {
       getStorage().stats = remote;
       return remote;
     }
+  } else if (isBlobConfigured()) {
+    const remote = await blobGetJson<InternalStats>(BLOB_STATS_PATH);
+    if (remote && remote.byCurrency) {
+      getStorage().stats = remote;
+      return remote;
+    }
   }
   return getStorage().stats;
 }
@@ -270,6 +284,8 @@ async function persistStats(stats: InternalStats): Promise<void> {
   getStorage().stats = stats;
   if (isRedisConfigured()) {
     await redisSetJson(REDIS_STATS_KEY, stats);
+  } else if (isBlobConfigured()) {
+    await blobSetJson(BLOB_STATS_PATH, stats);
   }
 }
 
@@ -351,6 +367,14 @@ export async function isEntryTxUsed(txHash: string): Promise<boolean> {
   if (isRedisConfigured()) {
     const used = await redisSIsMember(REDIS_USED_TX_SET, normalized);
     if (used) return true;
+  } else if (isBlobConfigured()) {
+    const list = await blobGetJson<string[]>(BLOB_USED_TX_PATH);
+    if (Array.isArray(list)) {
+      for (const item of list) {
+        getStorage().usedTxHashes.add(item);
+      }
+      if (list.includes(normalized)) return true;
+    }
   }
   return getStorage().usedTxHashes.has(normalized);
 }
@@ -360,6 +384,10 @@ export async function markEntryTxUsed(txHash: string): Promise<void> {
   getStorage().usedTxHashes.add(normalized);
   if (isRedisConfigured()) {
     await redisSAdd(REDIS_USED_TX_SET, normalized);
+  } else if (isBlobConfigured()) {
+    const existing = (await blobGetJson<string[]>(BLOB_USED_TX_PATH)) ?? [];
+    const merged = Array.from(new Set([normalized, ...existing])).slice(0, 5000);
+    await blobSetJson(BLOB_USED_TX_PATH, merged);
   }
 }
 
