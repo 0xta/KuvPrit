@@ -19,6 +19,7 @@ import {
 
 interface AskCaseRequest {
   sessionId?: string;
+  sessionToken?: string;
   suspectId?: string;
   question?: string;
 }
@@ -83,7 +84,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const session = getServerSession(sessionId);
+    const session = await getServerSession(sessionId, body.sessionToken);
     if (!session) {
       return NextResponse.json(
         { error: "ไม่พบสำนวนคดีนี้ หรือเซสชันหมดอายุแล้ว" },
@@ -105,7 +106,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const questionsUsed = incrementSessionQuestions(sessionId);
+    const questionsUsed = await incrementSessionQuestions(session);
     const isCulprit = suspectId === session.culpritId;
 
     let replyText = "";
@@ -234,7 +235,7 @@ export async function POST(req: Request) {
       bystanderReaction = fb.bystanderReaction;
     }
 
-    appendSessionChat(sessionId, {
+    const nextSessionToken = await appendSessionChat(session, {
       suspectId,
       question,
       replyText,
@@ -253,6 +254,7 @@ export async function POST(req: Request) {
       currentRewardTier: getRewardForQuestions(questionsUsed),
       aiPowered: usedOpenAI,
       model: OPENAI_MODEL,
+      sessionToken: nextSessionToken,
     });
   } catch (error) {
     console.error("[POST /api/case/ask] error:", error);

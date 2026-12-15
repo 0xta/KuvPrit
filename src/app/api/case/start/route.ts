@@ -234,7 +234,7 @@ export async function POST(req: Request) {
             { status: 400 }
           );
         }
-        if (isEntryTxUsed(entryTxHash)) {
+        if (await isEntryTxUsed(entryTxHash)) {
           return NextResponse.json(
             { error: "ธุรกรรมนี้ถูกใช้เปิดสำนวนคดีไปแล้ว (ป้องกันการใช้ซ้ำ)" },
             { status: 409 }
@@ -254,7 +254,7 @@ export async function POST(req: Request) {
             { status: 400 }
           );
         }
-        markEntryTxUsed(entryTxHash);
+        await markEntryTxUsed(entryTxHash);
       } else {
         // Solana SPL USDT verification
         if (!playerAddress || !isValidSolanaAddress(playerAddress)) {
@@ -269,7 +269,7 @@ export async function POST(req: Request) {
             { status: 400 }
           );
         }
-        if (isEntryTxUsed(entryTxHash)) {
+        if (await isEntryTxUsed(entryTxHash)) {
           return NextResponse.json(
             { error: "ธุรกรรม Solana นี้ถูกใช้เปิดสำนวนคดีไปแล้ว" },
             { status: 409 }
@@ -288,7 +288,7 @@ export async function POST(req: Request) {
             { status: 400 }
           );
         }
-        markEntryTxUsed(entryTxHash);
+        await markEntryTxUsed(entryTxHash);
       }
     }
 
@@ -308,7 +308,7 @@ export async function POST(req: Request) {
     const sessionId = crypto.randomUUID();
     const currencySymbol = getDisplayCurrencySymbol(chainKey, paymentToken);
 
-    createServerSession({
+    const sessionToken = await createServerSession({
       sessionId,
       chainKey,
       paymentToken,
@@ -327,8 +327,10 @@ export async function POST(req: Request) {
     });
 
     // Strict Anti-Cheat: culpritId, secretTruth, suspectSecrets are NOT returned!
+    // sessionToken is AES-256-GCM encrypted (unreadable by client) for Vercel cold-start recovery.
     return NextResponse.json({
       sessionId,
+      sessionToken,
       chainKey,
       paymentToken,
       currencySymbol,

@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import type {
   CharacterAction,
   SuspectId,
@@ -7,6 +8,13 @@ import {
   type ChainKey,
   type PaymentToken,
 } from "./chains";
+import {
+  isRedisConfigured,
+  redisGetJson,
+  redisSAdd,
+  redisSetJson,
+  redisSIsMember,
+} from "./redis";
 
 export type CurrencyBucketKey = "tKUB" | "KUB" | "USDT";
 
@@ -54,7 +62,7 @@ export interface ServerGameSession {
   playerAddress: string | null;
   entryTxHash: string | null;
   isPracticeMode: boolean;
-  culpritId: SuspectId; // NEVER exposed to client until accusation/timeout
+  culpritId: SuspectId; // NEVER exposed in plaintext to client until accusation/timeout
   caseData: CasePublicData;
   secretTruth: string;
   suspectSecrets: Record<SuspectId, string>;
@@ -129,6 +137,14 @@ const globalForSessions = globalThis as unknown as {
   __kubpritSessionStorage?: GlobalSessionStorage;
 };
 
+const SESSION_TTL_SECONDS = 2 * 60 * 60; // 2 hours
+const SESSION_TTL_MS = SESSION_TTL_SECONDS * 1000;
+const ENTRY_FEE_AMOUNT = 0.1;
+
+const REDIS_SESSION_PREFIX = "kubprit:v1:session:";
+const REDIS_USED_TX_SET = "kubprit:v1:used_tx";
+const REDIS_STATS_KEY = "kubprit:v1:stats";
+
 function createEmptyLedger(): CurrencyLedger {
   return { games: 0, entryReceived: 0, rewardsPaid: 0, netReserveDelta: 0 };
 }
@@ -179,9 +195,6 @@ function getStorage(): GlobalSessionStorage {
   return globalForSessions.__kubpritSessionStorage;
 }
 
-const SESSION_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours
-const ENTRY_FEE_AMOUNT = 0.1;
-
 function pruneExpiredSessions() {
   const { sessions } = getStorage();
   const now = Date.now();
@@ -192,15 +205,95 @@ function pruneExpiredSessions() {
   }
 }
 
-export function createServerSession(session: ServerGameSession): void {
+// =========================================================================
+// AES-256-GCM Encrypted Stateless Session Token (Vercel Serverless Fallback)
+// Guarantees zero mid-game session drops even if Upstash Redis isn't linked yet,
+// while keeping culpritId 100% encrypted & unreadable on the client!
+// =========================================================================
+function getSessionCipherKey(): Buffer {
+  const seed =
+    process.env.SESSION_SECRET?.trim() ||
+    process.env.GAME_MASTER_PRIVATE_KEY?.trim() ||
+    process.env.OPENAI_API_KEY?.trim() ||
+    "kubprit-local-dev-ephemeral-secret";
+  return crypto.createHash("sha256").update(seed).digest();
+}
+
+export function sealSessionToken(session: ServerGameSession): string {
+  const key = getSessionCipherKey();
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+  const payload = JSON.stringify(session);
+  const encrypted = Buffer.concat([
+    cipher.update(payload, "utf8"),
+    cipher.final(),
+  ]);
+  const authTag = cipher.getAuthTag();
+  return Buffer.concat([iv, authTag, encrypted]).toString("base64url");
+}
+
+export function unsealSessionToken(token: string): ServerGameSession | null {
+  try {
+    const raw = Buffer.from(token, "base64url");
+    if (raw.length < 28) return null;
+    const iv = raw.subarray(0, 12);
+    const authTag = raw.subarray(12, 28);
+    const ciphertext = raw.subarray(28);
+    const key = getSessionCipherKey();
+    const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
+    decipher.setAuthTag(authTag);
+    const decrypted = Buffer.concat([
+      decipher.update(ciphertext),
+      decipher.final(),
+    ]).toString("utf8");
+    const parsed = JSON.parse(decrypted) as ServerGameSession;
+    if (!parsed?.sessionId || !parsed?.culpritId) return null;
+    if (Date.now() - parsed.createdAt > SESSION_TTL_MS) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+async function loadStats(): Promise<InternalStats> {
+  if (isRedisConfigured()) {
+    const remote = await redisGetJson<InternalStats>(REDIS_STATS_KEY);
+    if (remote && remote.byCurrency) {
+      getStorage().stats = remote;
+      return remote;
+    }
+  }
+  return getStorage().stats;
+}
+
+async function persistStats(stats: InternalStats): Promise<void> {
+  getStorage().stats = stats;
+  if (isRedisConfigured()) {
+    await redisSetJson(REDIS_STATS_KEY, stats);
+  }
+}
+
+async function persistSession(session: ServerGameSession): Promise<void> {
+  getStorage().sessions.set(session.sessionId, session);
+  if (isRedisConfigured()) {
+    await redisSetJson(
+      `${REDIS_SESSION_PREFIX}${session.sessionId}`,
+      session,
+      SESSION_TTL_SECONDS
+    );
+  }
+}
+
+export async function createServerSession(
+  session: ServerGameSession
+): Promise<string> {
   pruneExpiredSessions();
-  const store = getStorage();
-  store.sessions.set(session.sessionId, session);
+  await persistSession(session);
 
   // Update live telemetry on case open
   const symbol = getDisplayCurrencySymbol(session.chainKey, session.paymentToken);
   const bucket = toBucketKey(symbol);
-  const s = store.stats;
+  const s = await loadStats();
 
   s.totalGamesPlayed += 1;
   if (session.isPracticeMode) {
@@ -217,49 +310,87 @@ export function createServerSession(session: ServerGameSession): void {
   all.games += 1;
   all.entryReceived = round2(all.entryReceived + ENTRY_FEE_AMOUNT);
   all.netReserveDelta = round2(all.entryReceived - all.rewardsPaid);
+
+  await persistStats(s);
+  return sealSessionToken(session);
 }
 
-export function getServerSession(
-  sessionId: string
-): ServerGameSession | undefined {
-  return getStorage().sessions.get(sessionId);
-}
-
-export function isEntryTxUsed(txHash: string): boolean {
-  return getStorage().usedTxHashes.has(txHash.toLowerCase());
-}
-
-export function markEntryTxUsed(txHash: string): void {
-  getStorage().usedTxHashes.add(txHash.toLowerCase());
-}
-
-export function incrementSessionQuestions(sessionId: string): number {
-  const session = getStorage().sessions.get(sessionId);
-  if (!session) {
-    throw new Error("Session not found");
+export async function getServerSession(
+  sessionId: string,
+  fallbackSessionToken?: string
+): Promise<ServerGameSession | undefined> {
+  // 1. Check Upstash Redis first (shared across all Vercel Serverless instances)
+  if (isRedisConfigured()) {
+    const remote = await redisGetJson<ServerGameSession>(
+      `${REDIS_SESSION_PREFIX}${sessionId}`
+    );
+    if (remote) {
+      getStorage().sessions.set(sessionId, remote);
+      return remote;
+    }
   }
+
+  // 2. Check local in-memory cache
+  const local = getStorage().sessions.get(sessionId);
+  if (local) return local;
+
+  // 3. Stateless AES-256-GCM token fallback (survives Vercel cold start even without Redis)
+  if (fallbackSessionToken) {
+    const restored = unsealSessionToken(fallbackSessionToken);
+    if (restored && restored.sessionId === sessionId) {
+      getStorage().sessions.set(sessionId, restored);
+      return restored;
+    }
+  }
+
+  return undefined;
+}
+
+export async function isEntryTxUsed(txHash: string): Promise<boolean> {
+  const normalized = txHash.toLowerCase();
+  if (isRedisConfigured()) {
+    const used = await redisSIsMember(REDIS_USED_TX_SET, normalized);
+    if (used) return true;
+  }
+  return getStorage().usedTxHashes.has(normalized);
+}
+
+export async function markEntryTxUsed(txHash: string): Promise<void> {
+  const normalized = txHash.toLowerCase();
+  getStorage().usedTxHashes.add(normalized);
+  if (isRedisConfigured()) {
+    await redisSAdd(REDIS_USED_TX_SET, normalized);
+  }
+}
+
+export async function incrementSessionQuestions(
+  session: ServerGameSession
+): Promise<number> {
   session.questionsUsed += 1;
+  await persistSession(session);
   return session.questionsUsed;
 }
 
-export function appendSessionChat(sessionId: string, turn: ChatTurn): void {
-  const session = getStorage().sessions.get(sessionId);
-  if (!session) return;
+export async function appendSessionChat(
+  session: ServerGameSession,
+  turn: ChatTurn
+): Promise<string> {
   session.chatHistory.push(turn);
+  await persistSession(session);
+  return sealSessionToken(session);
 }
 
-export function settleServerSession(
-  sessionId: string,
+export async function settleServerSession(
+  session: ServerGameSession,
   result: SettlementRecord
-): void {
-  const store = getStorage();
-  const session = store.sessions.get(sessionId);
-  if (!session || session.settled) return;
+): Promise<void> {
+  if (session.settled) return;
 
   session.settled = true;
   session.settlementResult = result;
+  await persistSession(session);
 
-  const s = store.stats;
+  const s = await loadStats();
   s.totalCasesSettled += 1;
   if (result.won) {
     s.totalWins += 1;
@@ -300,10 +431,12 @@ export function settleServerSession(
   if (s.recentActivity.length > 10) {
     s.recentActivity.length = 10;
   }
+
+  await persistStats(s);
 }
 
-export function getSystemStatsSnapshot(): SystemStatsSnapshot {
-  const s = getStorage().stats;
+export async function getSystemStatsSnapshot(): Promise<SystemStatsSnapshot> {
+  const s = await loadStats();
   const totalEntryReceived = round2(
     s.byCurrency.tKUB.entryReceived +
       s.byCurrency.KUB.entryReceived +

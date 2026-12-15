@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "src/app/api/case/start/route.ts": {
+      "maxDuration": 60
+    },
+    "src/app/api/case/ask/route.ts": {
+      "maxDuration": 60
+    },
+    "src/app/api/case/accuse/route.ts": {
+      "maxDuration": 60
+    },
+    "src/app/api/faucet/solana-usdt/route.ts": {
+      "maxDuration": 60
+    }
+  }
+}

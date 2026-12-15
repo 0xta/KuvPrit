@@ -82,6 +82,7 @@ type GamePhase =
 
 interface ActiveCaseState {
   sessionId: string;
+  sessionToken?: string;
   chainKey: ChainKey;
   paymentToken: PaymentToken;
   currencySymbol: string;
@@ -508,6 +509,7 @@ export default function KubpritGamePage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             sessionId: activeCase.sessionId,
+            sessionToken: activeCase.sessionToken,
             accusedSuspectId: accusedSuspectId ?? undefined,
             isTimeout,
           }),
@@ -749,6 +751,7 @@ export default function KubpritGamePage() {
 
       setActiveCase({
         sessionId: data.sessionId,
+        sessionToken: data.sessionToken,
         chainKey: data.chainKey || selectedChain,
         paymentToken: data.paymentToken || selectedToken,
         currencySymbol: data.currencySymbol || activeCurrencySymbol,
@@ -790,6 +793,7 @@ export default function KubpritGamePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           sessionId: activeCase.sessionId,
+          sessionToken: activeCase.sessionToken,
           suspectId: targetId,
           question,
         }),
@@ -827,6 +831,12 @@ export default function KubpritGamePage() {
 
       if (bystander) {
         showMiniBubble(bystander.suspectId, bystander.miniBubble, 2800);
+      }
+
+      if (typeof data.sessionToken === "string") {
+        setActiveCase((prev) =>
+          prev ? { ...prev, sessionToken: data.sessionToken } : prev
+        );
       }
 
       playActionSfx(replyAction);

@@ -74,7 +74,7 @@ async function getOnChainPools(): Promise<OnChainPoolSnapshot> {
 export async function GET() {
   await connection();
   const [stats, onChainPools] = await Promise.all([
-    Promise.resolve(getSystemStatsSnapshot()),
+    getSystemStatsSnapshot(),
     getOnChainPools(),
   ]);
 

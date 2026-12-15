@@ -41,12 +41,14 @@ Interrogate **3 custom inline animated SVG office suspects** (**น้องพ�
 
 ---
 
-## Live KUB Testnet Deployment
+## Live Deployed Smart Contracts (KUB Mainnet & KUB Testnet)
 
-| Contract | Address (KUB Testnet `25925`) | Explorer |
-| --- | --- | --- |
-| **`KUBpritBountyArcade`** | `0x2d224ad808ea809dc25f5980c7c3339595977401` | [View on KUB Scan](https://testnet.kubscan.com/address/0x2d224ad808ea809dc25f5980c7c3339595977401) |
-| **`MockUSDT` (6 decimals)** | `0x2e4f943640288ce9ad3e886f91bbb247bd721a95` | [View on KUB Scan](https://testnet.kubscan.com/address/0x2e4f943640288ce9ad3e886f91bbb247bd721a95) |
+| Network | Contract | Address | Explorer |
+| --- | --- | --- | --- |
+| **KUB Mainnet (`96`)** | **`KUBpritBountyArcade`** | `0x2e4f943640288ce9ad3e886f91bbb247bd721a95` | [View on KUB Scan](https://kubscan.com/address/0x2e4f943640288ce9ad3e886f91bbb247bd721a95) |
+| **KUB Mainnet (`96`)** | **Official `KUSDT` (18 dec)** | `0x7d984C24d2499D840eB3b7016077164e15E5faA6` | [View on KUB Scan](https://kubscan.com/address/0x7d984C24d2499D840eB3b7016077164e15E5faA6) |
+| **KUB Testnet (`25925`)** | **`KUBpritBountyArcade`** | `0x2d224ad808ea809dc25f5980c7c3339595977401` | [View on KUB Scan Testnet](https://testnet.kubscan.com/address/0x2d224ad808ea809dc25f5980c7c3339595977401) |
+| **KUB Testnet (`25925`)** | **`MockUSDT` (6 dec)** | `0x2e4f943640288ce9ad3e886f91bbb247bd721a95` | [View on KUB Scan Testnet](https://testnet.kubscan.com/address/0x2e4f943640288ce9ad3e886f91bbb247bd721a95) |
 
 ---
 
@@ -174,6 +176,14 @@ kubprit-arcade/
 │       └── soundEffects.ts            # Web Audio API arcade SFX synthesizer
 └── .env.example
 ```
+
+---
+
+## Deploy to Vercel
+
+1. Import `https://github.com/0xta/KuvPrit` into [Vercel](https://vercel.com/).
+2. Add environment variables from `.env.example` under **Project Settings → Environment Variables** (`OPENAI_API_KEY`, `OPENAI_MODEL=gpt-6-luna`, `NEXT_PUBLIC_KUB_*`, `GAME_MASTER_PRIVATE_KEY`, `SOLANA_*`).
+3. **(Recommended for Global Stats & Anti-Replay across Serverless Instances):** Add **Upstash Redis** from the Vercel Marketplace (sets `UPSTASH_REDIS_REST_URL` & `UPSTASH_REDIS_REST_TOKEN` or `KV_REST_API_URL` & `KV_REST_API_TOKEN`). Even without Redis, active game sessions automatically survive cold starts via **AES-256-GCM encrypted stateless session tokens**, and `vercel.json` sets `maxDuration: 60` for on-chain KUB/Solana settlements.
 
 ---
 

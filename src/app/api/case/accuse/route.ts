@@ -29,6 +29,7 @@ import {
 
 interface AccuseRequest {
   sessionId?: string;
+  sessionToken?: string;
   accusedSuspectId?: string;
   isTimeout?: boolean;
 }
@@ -111,7 +112,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const session = getServerSession(sessionId);
+    const session = await getServerSession(sessionId, body.sessionToken);
     if (!session) {
       return NextResponse.json(
         { error: "ไม่พบสำนวนคดีนี้ หรือเซสชันหมดอายุแล้ว" },
@@ -216,7 +217,7 @@ export async function POST(req: Request) {
         : {}),
     };
 
-    settleServerSession(sessionId, result);
+    await settleServerSession(session, result);
 
     return NextResponse.json(result);
   } catch (error) {
