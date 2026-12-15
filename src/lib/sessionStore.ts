@@ -23,6 +23,36 @@ import {
 
 export type CurrencyBucketKey = "tKUB" | "KUB" | "USDT";
 
+export type PlayConditionKey =
+  | "kub-testnet:KUB"
+  | "kub-testnet:USDT"
+  | "kub-mainnet:KUB"
+  | "kub-mainnet:USDT"
+  | "solana-devnet:USDT"
+  | "solana-mainnet:USDT";
+
+export const ALL_PLAY_CONDITIONS: readonly PlayConditionKey[] = [
+  "kub-testnet:KUB",
+  "kub-testnet:USDT",
+  "kub-mainnet:KUB",
+  "kub-mainnet:USDT",
+  "solana-devnet:USDT",
+  "solana-mainnet:USDT",
+] as const;
+
+export interface ConditionStats {
+  totalGames: number;
+  practiceGames: number;
+  onChainGames: number;
+  settledGames: number;
+  wins: number;
+  losses: number;
+  practiceEntry: number;
+  practiceRewards: number;
+  onChainEntry: number;
+  onChainRewards: number;
+}
+
 export interface CasePublicData {
   caseTitle: string;
   caseSummary: string;
@@ -116,6 +146,7 @@ export interface SystemStatsSnapshot {
   netSystemReserve: number;
   byCurrency: Record<CurrencyBucketKey, CurrencyLedger>;
   onChainByCurrency: Record<CurrencyBucketKey, CurrencyLedger>;
+  byCondition: Record<PlayConditionKey, ConditionStats>;
   recentActivity: RecentCaseActivity[];
 }
 
@@ -129,6 +160,7 @@ interface InternalStats {
   totalTimeouts: number;
   byCurrency: Record<CurrencyBucketKey, CurrencyLedger>;
   onChainByCurrency: Record<CurrencyBucketKey, CurrencyLedger>;
+  byCondition: Record<PlayConditionKey, ConditionStats>;
   recentActivity: RecentCaseActivity[];
 }
 
@@ -157,6 +189,48 @@ function createEmptyLedger(): CurrencyLedger {
   return { games: 0, entryReceived: 0, rewardsPaid: 0, netReserveDelta: 0 };
 }
 
+function createEmptyConditionStats(): ConditionStats {
+  return {
+    totalGames: 0,
+    practiceGames: 0,
+    onChainGames: 0,
+    settledGames: 0,
+    wins: 0,
+    losses: 0,
+    practiceEntry: 0,
+    practiceRewards: 0,
+    onChainEntry: 0,
+    onChainRewards: 0,
+  };
+}
+
+function createEmptyByCondition(): Record<PlayConditionKey, ConditionStats> {
+  return {
+    "kub-testnet:KUB": createEmptyConditionStats(),
+    "kub-testnet:USDT": createEmptyConditionStats(),
+    "kub-mainnet:KUB": createEmptyConditionStats(),
+    "kub-mainnet:USDT": createEmptyConditionStats(),
+    "solana-devnet:USDT": createEmptyConditionStats(),
+    "solana-mainnet:USDT": createEmptyConditionStats(),
+  };
+}
+
+export function toConditionKey(
+  chainKey: ChainKey,
+  paymentToken: PaymentToken
+): PlayConditionKey {
+  if (chainKey === "kub-testnet") {
+    return paymentToken === "USDT" ? "kub-testnet:USDT" : "kub-testnet:KUB";
+  }
+  if (chainKey === "kub-mainnet") {
+    return paymentToken === "USDT" ? "kub-mainnet:USDT" : "kub-mainnet:KUB";
+  }
+  if (chainKey === "solana-mainnet") {
+    return "solana-mainnet:USDT";
+  }
+  return "solana-devnet:USDT";
+}
+
 function createInitialStats(): InternalStats {
   return {
     totalGamesPlayed: 0,
@@ -176,8 +250,102 @@ function createInitialStats(): InternalStats {
       KUB: createEmptyLedger(),
       USDT: createEmptyLedger(),
     },
+    byCondition: createEmptyByCondition(),
     recentActivity: [],
   };
+}
+
+/**
+ * Hydrates older persisted stats blobs (pre-v1.8.1) so all 6 PlayConditionKeys always exist
+ * and previously recorded games remain reflected in totals.
+ */
+function normalizeStats(raw: Partial<InternalStats>): InternalStats {
+  const base = createInitialStats();
+  const merged: InternalStats = {
+    ...base,
+    ...raw,
+    byCurrency: {
+      tKUB: { ...base.byCurrency.tKUB, ...(raw.byCurrency?.tKUB ?? {}) },
+      KUB: { ...base.byCurrency.KUB, ...(raw.byCurrency?.KUB ?? {}) },
+      USDT: { ...base.byCurrency.USDT, ...(raw.byCurrency?.USDT ?? {}) },
+    },
+    onChainByCurrency: {
+      tKUB: {
+        ...base.onChainByCurrency.tKUB,
+        ...(raw.onChainByCurrency?.tKUB ?? {}),
+      },
+      KUB: {
+        ...base.onChainByCurrency.KUB,
+        ...(raw.onChainByCurrency?.KUB ?? {}),
+      },
+      USDT: {
+        ...base.onChainByCurrency.USDT,
+        ...(raw.onChainByCurrency?.USDT ?? {}),
+      },
+    },
+    byCondition: createEmptyByCondition(),
+    recentActivity: Array.isArray(raw.recentActivity) ? raw.recentActivity : [],
+  };
+
+  if (raw.byCondition) {
+    for (const key of ALL_PLAY_CONDITIONS) {
+      merged.byCondition[key] = {
+        ...createEmptyConditionStats(),
+        ...(raw.byCondition[key] ?? {}),
+      };
+    }
+  } else if (merged.totalGamesPlayed > 0) {
+    // One-time migration for legacy blobs before byCondition existed
+    const migrateCurrency = (
+      condKey: PlayConditionKey,
+      allLedger: CurrencyLedger,
+      ocLedger: CurrencyLedger
+    ) => {
+      if (allLedger.games <= 0) return;
+      const practiceGames = Math.max(0, allLedger.games - ocLedger.games);
+      merged.byCondition[condKey] = {
+        totalGames: allLedger.games,
+        practiceGames,
+        onChainGames: ocLedger.games,
+        settledGames: 0,
+        wins: 0,
+        losses: 0,
+        practiceEntry: round2(
+          Math.max(0, allLedger.entryReceived - ocLedger.entryReceived)
+        ),
+        practiceRewards: round2(
+          Math.max(0, allLedger.rewardsPaid - ocLedger.rewardsPaid)
+        ),
+        onChainEntry: ocLedger.entryReceived,
+        onChainRewards: ocLedger.rewardsPaid,
+      };
+    };
+    migrateCurrency(
+      "kub-testnet:KUB",
+      merged.byCurrency.tKUB,
+      merged.onChainByCurrency.tKUB
+    );
+    migrateCurrency(
+      "kub-mainnet:KUB",
+      merged.byCurrency.KUB,
+      merged.onChainByCurrency.KUB
+    );
+    migrateCurrency(
+      "kub-testnet:USDT",
+      merged.byCurrency.USDT,
+      merged.onChainByCurrency.USDT
+    );
+    // Backfill settled wins/losses from recentActivity where available
+    for (const act of merged.recentActivity) {
+      const token: PaymentToken = act.currencySymbol === "USDT" ? "USDT" : "KUB";
+      const ck = toConditionKey(act.chainKey, token);
+      merged.byCondition[ck].settledGames += 1;
+      if (act.won) merged.byCondition[ck].wins += 1;
+      else merged.byCondition[ck].losses += 1;
+    }
+  }
+
+  return merged;
 }
 
 function toBucketKey(symbol: string): CurrencyBucketKey {
@@ -265,19 +433,23 @@ export function unsealSessionToken(token: string): ServerGameSession | null {
 
 async function loadStats(): Promise<InternalStats> {
   if (isRedisConfigured()) {
-    const remote = await redisGetJson<InternalStats>(REDIS_STATS_KEY);
+    const remote = await redisGetJson<Partial<InternalStats>>(REDIS_STATS_KEY);
     if (remote && remote.byCurrency) {
-      getStorage().stats = remote;
-      return remote;
+      const normalized = normalizeStats(remote);
+      getStorage().stats = normalized;
+      return normalized;
     }
   } else if (isBlobConfigured()) {
-    const remote = await blobGetJson<InternalStats>(BLOB_STATS_PATH);
+    const remote = await blobGetJson<Partial<InternalStats>>(BLOB_STATS_PATH);
     if (remote && remote.byCurrency) {
-      getStorage().stats = remote;
-      return remote;
+      const normalized = normalizeStats(remote);
+      getStorage().stats = normalized;
+      return normalized;
     }
   }
-  return getStorage().stats;
+  const normalized = normalizeStats(getStorage().stats);
+  getStorage().stats = normalized;
+  return normalized;
 }
 
 async function persistStats(stats: InternalStats): Promise<void> {
@@ -309,13 +481,20 @@ export async function createServerSession(
   // Update live telemetry on case open
   const symbol = getDisplayCurrencySymbol(session.chainKey, session.paymentToken);
   const bucket = toBucketKey(symbol);
+  const condKey = toConditionKey(session.chainKey, session.paymentToken);
   const s = await loadStats();
+  const cond = s.byCondition[condKey];
 
   s.totalGamesPlayed += 1;
+  cond.totalGames += 1;
   if (session.isPracticeMode) {
     s.totalPracticeGames += 1;
+    cond.practiceGames += 1;
+    cond.practiceEntry = round2(cond.practiceEntry + ENTRY_FEE_AMOUNT);
   } else {
     s.totalOnChainGames += 1;
+    cond.onChainGames += 1;
+    cond.onChainEntry = round2(cond.onChainEntry + ENTRY_FEE_AMOUNT);
     const oc = s.onChainByCurrency[bucket];
     oc.games += 1;
     oc.entryReceived = round2(oc.entryReceived + ENTRY_FEE_AMOUNT);
@@ -419,11 +598,17 @@ export async function settleServerSession(
   await persistSession(session);
 
   const s = await loadStats();
+  const condKey = toConditionKey(session.chainKey, session.paymentToken);
+  const cond = s.byCondition[condKey];
+
   s.totalCasesSettled += 1;
+  cond.settledGames += 1;
   if (result.won) {
     s.totalWins += 1;
+    cond.wins += 1;
   } else {
     s.totalLosses += 1;
+    cond.losses += 1;
     if (result.isTimeout) {
       s.totalTimeouts += 1;
     }
@@ -434,7 +619,10 @@ export async function settleServerSession(
   all.rewardsPaid = round2(all.rewardsPaid + result.rewardTkub);
   all.netReserveDelta = round2(all.entryReceived - all.rewardsPaid);
 
-  if (!session.isPracticeMode) {
+  if (session.isPracticeMode) {
+    cond.practiceRewards = round2(cond.practiceRewards + result.rewardTkub);
+  } else {
+    cond.onChainRewards = round2(cond.onChainRewards + result.rewardTkub);
     const oc = s.onChainByCurrency[bucket];
     oc.rewardsPaid = round2(oc.rewardsPaid + result.rewardTkub);
     oc.netReserveDelta = round2(oc.entryReceived - oc.rewardsPaid);
@@ -501,6 +689,14 @@ export async function getSystemStatsSnapshot(): Promise<SystemStatsSnapshot> {
       tKUB: { ...s.onChainByCurrency.tKUB },
       KUB: { ...s.onChainByCurrency.KUB },
       USDT: { ...s.onChainByCurrency.USDT },
+    },
+    byCondition: {
+      "kub-testnet:KUB": { ...s.byCondition["kub-testnet:KUB"] },
+      "kub-testnet:USDT": { ...s.byCondition["kub-testnet:USDT"] },
+      "kub-mainnet:KUB": { ...s.byCondition["kub-mainnet:KUB"] },
+      "kub-mainnet:USDT": { ...s.byCondition["kub-mainnet:USDT"] },
+      "solana-devnet:USDT": { ...s.byCondition["solana-devnet:USDT"] },
+      "solana-mainnet:USDT": { ...s.byCondition["solana-mainnet:USDT"] },
     },
     recentActivity: [...s.recentActivity],
   };

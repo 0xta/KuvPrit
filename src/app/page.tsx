@@ -37,7 +37,10 @@ import { SuspectJateSVG } from "@/components/characters/SuspectJateSVG";
 import { SuspectBotSVG } from "@/components/characters/SuspectBotSVG";
 import { ActionShowcaseDrawer } from "@/components/ActionShowcaseDrawer";
 import { ALL_CHAIN_KEYS, CHAIN_CONFIGS } from "@/lib/chains";
-import type { SystemStatsSnapshot } from "@/lib/sessionStore";
+import type {
+  PlayConditionKey,
+  SystemStatsSnapshot,
+} from "@/lib/sessionStore";
 import { playClickPop } from "@/lib/soundEffects";
 
 interface OnChainPoolsData {
@@ -418,98 +421,223 @@ export default function KubpritHomepage() {
             </div>
           </div>
 
-          {/* Per-Currency Breakdown + Recent Activity Feed */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            {/* Currency Ledger Table */}
-            <div className="lg:col-span-6 arcade-card bg-white overflow-hidden">
-              <div className="bg-slate-900 text-amber-300 px-4 py-2.5 font-display font-bold text-sm flex items-center justify-between">
-                <span>📊 สรุปยอดเงินแยกตามสกุลเหรียญ (รวม &amp; On-Chain Pool)</span>
-              </div>
-              <div className="p-3 overflow-x-auto">
-                <table className="w-full text-xs text-left border-collapse">
-                  <thead>
-                    <tr className="border-b-2 border-slate-900 text-slate-700">
-                      <th className="py-1.5 pr-2">เหรียญ</th>
-                      <th className="py-1.5 px-2 text-right">จำนวนเกม</th>
-                      <th className="py-1.5 px-2 text-right">รับเข้า</th>
-                      <th className="py-1.5 px-2 text-right">จ่ายรางวัล</th>
-                      <th className="py-1.5 pl-2 text-right">กองกลาง On-Chain</th>
-                    </tr>
-                  </thead>
-                  <tbody className="font-semibold text-slate-900">
-                    {(
-                      [
-                        {
-                          key: "tKUB",
-                          pool: pools?.kubTestnetTkub
-                            ? `${pools.kubTestnetTkub} tKUB`
-                            : "ยังไม่ Deploy",
-                        },
-                        {
-                          key: "KUB",
-                          pool: pools?.kubMainnetKub
-                            ? `${pools.kubMainnetKub} KUB`
-                            : "ยังไม่ Deploy",
-                        },
-                        {
-                          key: "USDT",
-                          pool:
-                            pools?.kubTestnetUsdt ||
-                            pools?.kubMainnetUsdt ||
-                            pools?.solanaMainnetUsdt ||
-                            pools?.solanaDevnetUsdt
-                              ? `${pools?.kubTestnetUsdt || pools?.kubMainnetUsdt || pools?.solanaMainnetUsdt || pools?.solanaDevnetUsdt} USDT`
-                              : "ยังไม่ตั้งค่า Pool",
-                        },
-                      ] as const
-                    ).map((row) => {
-                      const ledger = s?.byCurrency[row.key];
-                      return (
-                        <tr key={row.key} className="border-b border-slate-200 last:border-0">
-                          <td className="py-2 pr-2 font-extrabold">{row.key}</td>
-                          <td className="py-2 px-2 text-right tabular-nums">
-                            {ledger?.games ?? 0}
-                          </td>
-                          <td className="py-2 px-2 text-right tabular-nums text-emerald-700">
-                            +{(ledger?.entryReceived ?? 0).toFixed(2)}
-                          </td>
-                          <td className="py-2 px-2 text-right tabular-nums text-rose-600">
-                            -{(ledger?.rewardsPaid ?? 0).toFixed(2)}
-                          </td>
-                          <td className="py-2 pl-2 text-right text-[11px] text-slate-600">
-                            {row.pool}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+          {/* 6-Condition Play Matrix (Chain × Token + Practice vs On-Chain) */}
+          <div className="arcade-card bg-white overflow-hidden">
+            <div className="bg-slate-900 text-amber-300 px-4 py-2.5 font-display font-bold text-sm flex flex-wrap items-center justify-between gap-2">
+              <span>
+                📊 สถิติการเข้าเล่นแยกตาม 6 เงื่อนไข (Chain × Token) — แยกโหมดซ้อมมือ &amp; เล่นจริง On-Chain
+              </span>
+              <span className="text-[11px] font-bold bg-amber-300 text-slate-950 rounded-full px-2.5 py-0.5">
+                รวมเข้าเล่นทั้งหมด {s ? s.totalGamesPlayed.toLocaleString() : "—"} คดี
+              </span>
             </div>
+            <div className="p-3 overflow-x-auto">
+              <table className="w-full text-xs text-left border-collapse min-w-[680px]">
+                <thead>
+                  <tr className="border-b-2 border-slate-900 text-slate-700 bg-amber-50">
+                    <th className="py-2 px-2">เงื่อนไข (Chain × Token)</th>
+                    <th className="py-2 px-2 text-right">ซ้อมมือ (ฟรี)</th>
+                    <th className="py-2 px-2 text-right">เล่นจริง (On-Chain)</th>
+                    <th className="py-2 px-2 text-right">รวมเข้าเล่น</th>
+                    <th className="py-2 px-2 text-right">ชนะ / ปิดคดี</th>
+                    <th className="py-2 px-2 text-right">รับเข้า / จ่าย (On-Chain)</th>
+                    <th className="py-2 px-2 text-right">กองกลาง On-Chain สด</th>
+                  </tr>
+                </thead>
+                <tbody className="font-semibold text-slate-900">
+                  {(
+                    [
+                      {
+                        key: "kub-testnet:KUB" as PlayConditionKey,
+                        icon: "🟢",
+                        chainLabel: "KUB Testnet",
+                        tokenLabel: "tKUB",
+                        badgeClass: "bg-emerald-200",
+                        pool: pools?.kubTestnetTkub
+                          ? `${pools.kubTestnetTkub} tKUB`
+                          : "ยังไม่ Deploy",
+                      },
+                      {
+                        key: "kub-testnet:USDT" as PlayConditionKey,
+                        icon: "🟢",
+                        chainLabel: "KUB Testnet",
+                        tokenLabel: "USDT",
+                        badgeClass: "bg-teal-200",
+                        pool: pools?.kubTestnetUsdt
+                          ? `${pools.kubTestnetUsdt} USDT`
+                          : "ยังไม่ Deploy",
+                      },
+                      {
+                        key: "kub-mainnet:KUB" as PlayConditionKey,
+                        icon: "🟢",
+                        chainLabel: "KUB Mainnet",
+                        tokenLabel: "KUB",
+                        badgeClass: "bg-amber-200",
+                        pool: pools?.kubMainnetKub
+                          ? `${pools.kubMainnetKub} KUB`
+                          : "ยังไม่ Deploy",
+                      },
+                      {
+                        key: "kub-mainnet:USDT" as PlayConditionKey,
+                        icon: "🟢",
+                        chainLabel: "KUB Mainnet",
+                        tokenLabel: "USDT",
+                        badgeClass: "bg-yellow-200",
+                        pool: pools?.kubMainnetUsdt
+                          ? `${pools.kubMainnetUsdt} USDT`
+                          : "ยังไม่ Deploy",
+                      },
+                      {
+                        key: "solana-devnet:USDT" as PlayConditionKey,
+                        icon: "⚡",
+                        chainLabel: "Solana Devnet",
+                        tokenLabel: "USDT",
+                        badgeClass: "bg-violet-200",
+                        pool: pools?.solanaDevnetUsdt
+                          ? `${pools.solanaDevnetUsdt} USDT`
+                          : "ยังไม่ตั้งค่า Pool",
+                      },
+                      {
+                        key: "solana-mainnet:USDT" as PlayConditionKey,
+                        icon: "⚡",
+                        chainLabel: "Solana Mainnet",
+                        tokenLabel: "USDT",
+                        badgeClass: "bg-fuchsia-200",
+                        pool: pools?.solanaMainnetUsdt
+                          ? `${pools.solanaMainnetUsdt} USDT`
+                          : "ยังไม่ตั้งค่า Pool",
+                      },
+                    ] as const
+                  ).map((row) => {
+                    const c = s?.byCondition?.[row.key];
+                    const totalGames = c?.totalGames ?? 0;
+                    const practiceGames = c?.practiceGames ?? 0;
+                    const onChainGames = c?.onChainGames ?? 0;
+                    const settledGames = c?.settledGames ?? 0;
+                    const wins = c?.wins ?? 0;
+                    const ocEntry = c?.onChainEntry ?? 0;
+                    const ocRewards = c?.onChainRewards ?? 0;
+                    const prEntry = c?.practiceEntry ?? 0;
+                    const prRewards = c?.practiceRewards ?? 0;
+                    return (
+                      <tr
+                        key={row.key}
+                        className="border-b border-slate-200 hover:bg-amber-50/50 transition-colors"
+                      >
+                        <td className="py-2 px-2">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span>{row.icon}</span>
+                            <span className="font-extrabold text-slate-900">
+                              {row.chainLabel}
+                            </span>
+                            <span
+                              className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-md border border-slate-900 ${row.badgeClass}`}
+                            >
+                              {row.tokenLabel}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="py-2 px-2 text-right tabular-nums text-sky-800">
+                          {practiceGames.toLocaleString()}
+                        </td>
+                        <td className="py-2 px-2 text-right tabular-nums text-emerald-800 font-bold">
+                          {onChainGames.toLocaleString()}
+                        </td>
+                        <td className="py-2 px-2 text-right tabular-nums">
+                          <span className="inline-block bg-slate-100 border border-slate-900 rounded-md px-2 py-0.5 font-extrabold text-slate-950">
+                            {totalGames.toLocaleString()}
+                          </span>
+                        </td>
+                        <td className="py-2 px-2 text-right tabular-nums text-slate-700">
+                          {settledGames > 0 ? `${wins} / ${settledGames}` : "—"}
+                        </td>
+                        <td className="py-2 px-2 text-right tabular-nums">
+                          <div>
+                            <span className="text-emerald-700">
+                              +{ocEntry.toFixed(2)}
+                            </span>
+                            <span className="text-slate-400 mx-1">/</span>
+                            <span className="text-rose-600">
+                              -{ocRewards.toFixed(2)}
+                            </span>
+                          </div>
+                          {practiceGames > 0 && (
+                            <div className="text-[10px] text-slate-500">
+                              ซ้อม: +{prEntry.toFixed(2)} / -{prRewards.toFixed(2)}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-2 px-2 text-right text-[11px] font-bold text-slate-700">
+                          {row.pool}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+                <tfoot>
+                  <tr className="border-t-2 border-slate-900 bg-amber-100 font-extrabold text-slate-950">
+                    <td className="py-2.5 px-2">รวมทั้งหมด (6 เงื่อนไข)</td>
+                    <td className="py-2.5 px-2 text-right tabular-nums text-sky-900">
+                      {(s?.totalPracticeGames ?? 0).toLocaleString()} คดี
+                    </td>
+                    <td className="py-2.5 px-2 text-right tabular-nums text-emerald-900">
+                      {(s?.totalOnChainGames ?? 0).toLocaleString()} คดี
+                    </td>
+                    <td className="py-2.5 px-2 text-right tabular-nums">
+                      <span className="inline-block bg-slate-900 text-amber-300 rounded-md px-2 py-0.5 font-extrabold">
+                        {(s?.totalGamesPlayed ?? 0).toLocaleString()} คดี
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-2 text-right tabular-nums">
+                      {s && s.totalCasesSettled > 0
+                        ? `${s.totalWins} / ${s.totalCasesSettled} (${s.winRatePercent}%)`
+                        : "—"}
+                    </td>
+                    <td className="py-2.5 px-2 text-right tabular-nums text-[11px]">
+                      <span className="text-emerald-800">
+                        +{(s?.totalEntryReceived ?? 0).toFixed(2)}
+                      </span>
+                      <span className="text-slate-500 mx-1">/</span>
+                      <span className="text-rose-700">
+                        -{(s?.totalRewardsPaid ?? 0).toFixed(2)}
+                      </span>
+                      <span className="block text-[10px] font-semibold text-slate-600">
+                        รวมทุกโหมด
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-2 text-right text-[11px] text-slate-700">
+                      อัปเดตสดจาก RPC
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
 
-            {/* Recent Settled Cases Feed */}
-            <div className="lg:col-span-6 arcade-card bg-white overflow-hidden flex flex-col">
-              <div className="bg-[#5CE1E6] border-b-3 border-slate-900 px-4 py-2.5 font-display font-bold text-sm text-slate-950 flex items-center justify-between">
-                <span>🧾 คดีล่าสุดที่ปิดสำนวนแล้ว</span>
-                <span className="text-xs font-extrabold">
-                  ปิดคดีแล้ว {s?.totalCasesSettled ?? 0} คดี
-                </span>
-              </div>
-              <div className="p-3 space-y-2 max-h-[210px] overflow-y-auto flex-1">
-                {!s || s.recentActivity.length === 0 ? (
-                  <div className="text-center py-6 space-y-2">
-                    <p className="text-xs font-semibold text-slate-500">
-                      ยังไม่มีประวัติคดีในเซสชันนี้ — มาเป็นนักสืบคนแรกที่เปิดสำนวนกันเลย!
-                    </p>
-                    <Link
-                      href="/play"
-                      className="inline-flex arcade-btn bg-[#FFD166] px-3.5 py-1.5 text-xs font-extrabold text-slate-900"
-                    >
-                      🎮 เปิดคดีแรกเลย
-                    </Link>
-                  </div>
-                ) : (
-                  s.recentActivity.map((act) => (
+          {/* Recent Settled Cases Feed */}
+          <div className="arcade-card bg-white overflow-hidden flex flex-col">
+            <div className="bg-[#5CE1E6] border-b-3 border-slate-900 px-4 py-2.5 font-display font-bold text-sm text-slate-950 flex items-center justify-between">
+              <span>🧾 คดีล่าสุดที่ปิดสำนวนแล้ว</span>
+              <span className="text-xs font-extrabold">
+                ปิดคดีแล้ว {s?.totalCasesSettled ?? 0} คดี
+              </span>
+            </div>
+            <div className="p-3 max-h-[260px] overflow-y-auto">
+              {!s || s.recentActivity.length === 0 ? (
+                <div className="text-center py-6 space-y-2">
+                  <p className="text-xs font-semibold text-slate-500">
+                    ยังไม่มีประวัติคดีในเซสชันนี้ — มาเป็นนักสืบคนแรกที่เปิดสำนวนกันเลย!
+                  </p>
+                  <Link
+                    href="/play"
+                    className="inline-flex arcade-btn bg-[#FFD166] px-3.5 py-1.5 text-xs font-extrabold text-slate-900"
+                  >
+                    🎮 เปิดคดีแรกเลย
+                  </Link>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  {s.recentActivity.map((act) => (
                     <div
                       key={act.id}
                       className="flex items-center justify-between gap-2 bg-slate-50 border-2 border-slate-900 rounded-xl px-3 py-2 text-xs"
@@ -520,6 +648,7 @@ export default function KubpritHomepage() {
                         </div>
                         <div className="text-[11px] text-slate-600">
                           {CHAIN_CONFIGS[act.chainKey].shortLabel} ·{" "}
+                          {act.currencySymbol} ·{" "}
                           {act.isPracticeMode ? "ซ้อมมือ" : "On-Chain"} · ใช้{" "}
                           {act.questionsUsed}/4 คำถาม · {act.detectiveTitle}
                         </div>
@@ -536,9 +665,9 @@ export default function KubpritHomepage() {
                           : `0.00 ${act.currencySymbol}`}
                       </div>
                     </div>
-                  ))
-                )}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </section>

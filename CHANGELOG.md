@@ -4,6 +4,13 @@ All notable changes to **KUBprit!** are documented in this file.
 
 ---
 
+## [1.8.1] - 2026-12-15 — 6-Condition Telemetry Breakdown (Chain × Token + Practice/On-Chain)
+### Added
+- **6-Condition Play Matrix (`byCondition`)** in `src/lib/sessionStore.ts` tracking `kub-testnet:KUB`, `kub-testnet:USDT`, `kub-mainnet:KUB`, `kub-mainnet:USDT`, `solana-devnet:USDT`, and `solana-mainnet:USDT` individually with separate `practiceGames` vs `onChainGames`, `totalGames`, `wins/settledGames`, and On-Chain vs Practice entry/reward amounts (with automatic migration for existing Blob stats).
+- **Upgraded Homepage Live Telemetry Table** (`src/app/page.tsx`) showing all 6 Chain × Token rows, live per-condition On-Chain Pool balances, and a **Grand Total** footer row (`รวมทั้งหมด (6 เงื่อนไข)`).
+
+---
+
 ## [1.8.0] - 2026-12-15 — Live `gpt-6-luna` Compatibility Fix & Vercel Blob Persistence
 ### Fixed
 - **OpenAI `gpt-6-luna` API Compatibility** (`src/app/api/case/start/route.ts`, `src/app/api/case/ask/route.ts`, `src/app/api/case/accuse/route.ts`): removed unsupported custom `temperature` values (`gpt-6-luna` requires default temperature `1`) which previously caused HTTP 400 fallback to static cases; increased API timeouts to `18s` (start/ask) and `12s` (accuse).
